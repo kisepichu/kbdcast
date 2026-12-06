@@ -89,7 +89,6 @@ handler LiveDriver: Driver {
   }
 
   suspend fn wait_for(pattern, source, timeout, resume) {
-    running()
     wait_screen(pattern, (use Clock).now().add(timeout))
     resume(())
   }
@@ -128,13 +127,15 @@ fn read_window(start: Instant, window: Int, previous: Int) -> ()
 
 # Reads the PTY until the screen matches `pattern`, looking at it before the first read and after
 # each. The output is at the tape time, which a wait does not move. Fails with the screen if it does
-# not match by `deadline`.
+# not match by `deadline`. After an exit the screen stays as it is, so it fails at once unless the
+# screen matches.
 fn wait_screen(pattern: Regex, deadline: Instant) -> ()
   fails WaitTimeout | ProcessExited
   uses { Async, Clock, Pty, State[Recording], Stdout } {
   st = use State[Recording]
   screen = Vt.text(st.get().vt)
   if !Regex.is_match(pattern, screen) {
+    running()
     left = millis(deadline.since((use Clock).now()))
     if left <= 0 {
       fail WaitTimeout(screen:)

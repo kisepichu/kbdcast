@@ -48,9 +48,10 @@ pub error RecordError(line: Int, reason: Reason) derive Eq, Show
 
 ## Carries out the steps of `tape` in order. `Keys` presses each key and lets the typing pass after
 ## it, `Sleep` lets its duration pass, and `Wait` waits for its pattern for the timeout; `set typing`
-## and `set timeout` change them for the steps after. An exit of the application in the middle of
-## the last step that drives the terminal (only `set` lines may follow it) ends the recording
-## (`> :wq<CR>`), unless that step is a `Wait`; anywhere else it fails.
+## and `set timeout` change them for the steps after. An exit of the application in the middle of a
+## `Keys` or `Sleep` step ends the recording if no `Keys` or `Sleep` step follows it (`> :wq<CR>`);
+## the `Wait` steps after it still look at the screen it left (`> exit<CR>` and a wait for what it
+## printed). Anywhere else, and in the middle of a `Wait`, it fails.
 pub fn run_tape(tape: Tape) -> () fails RecordError uses { Driver } {
   run_steps(tape.steps, tape.typing, tape.timeout)
 }
@@ -62,7 +63,8 @@ fn run_steps(steps: List[Step], typing: Duration, timeout: Duration) -> ()
   steps match {
     [] -> ()
     [step, ..rest] -> {
-      last = !rest.any(drives)
+      # An exit in this step ends the recording if no step after it needs the process.
+      ends = !rest.any(needs_process)
       step match {
         SetTyping(_, d)  -> run_steps(rest, d, timeout)
         SetTimeout(_, d) -> run_steps(rest, typing, d)
@@ -77,18 +79,19 @@ fn run_steps(steps: List[Step], typing: Duration, timeout: Duration) -> ()
               line,
               CannotSend(Unencodable(key:, reason:)),
             )
-            ProcessExited(code) -> exited(line, code, last)
+            ProcessExited(code) -> exited(line, code, ends)
           }
           run_steps(rest, typing, timeout)
         }
         Sleep(line, d) -> {
           driver.idle(d) escape {
-            ProcessExited(code) -> exited(line, code, last)
+            ProcessExited(code) -> exited(line, code, ends)
           }
           run_steps(rest, typing, timeout)
         }
         Wait(line, pattern, source) -> {
-          # An exit while waiting fails even in the last step: the screen never matched.
+          # An exit while waiting, or before a wait whose pattern is not on the screen it left,
+          # fails: the screen never matched.
           driver.wait_for(pattern, source, timeout) escape {
             WaitTimeout(screen) -> fail RecordError(line, TimedOut(source, timeout, screen))
             ProcessExited(code) -> fail RecordError(line, Exited(code))
@@ -100,18 +103,18 @@ fn run_steps(steps: List[Step], typing: Duration, timeout: Duration) -> ()
   }
 }
 
-# An exit with `code` in the middle of the step on line `line`: the end of the recording if the
-# step is the last one that drives the terminal, and a failure if it is not.
-fn exited(line: Int, code: Int, last: Bool) -> () fails RecordError {
-  if last { () } else { fail RecordError(line, Exited(code)) }
+# An exit with `code` in the middle of the step on line `line`: the end of the recording if `ends`,
+# and a failure if not.
+fn exited(line: Int, code: Int, ends: Bool) -> () fails RecordError {
+  if ends { () } else { fail RecordError(line, Exited(code)) }
 }
 
-# Whether `step` drives the terminal, calling Driver: every step but a `set` line.
-fn drives(step: Step) -> Bool {
+# Whether `step` needs the process to be running: a `>` or a `sleep` line. A `wait` can look at the
+# screen that the process left, and a `set` line calls nothing.
+fn needs_process(step: Step) -> Bool {
   step match {
-    # FRICTION(015): there is no or-pattern, so the two `set` steps have an arm each.
-    SetTyping(_, _)  -> False
-    SetTimeout(_, _) -> False
-    _                -> True
+    Keys(_, _)  -> True
+    Sleep(_, _) -> True
+    _           -> False
   }
 }

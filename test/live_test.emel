@@ -134,6 +134,22 @@ fn an_exit_before_the_last_step_fails_after_writing_the_exit_code() {
   assert lines == [header(80, 24), "[0.500, \"x\", \"3\"]"]
 }
 
+# The exit comes in the typing after `q`; the wait after it finds `bye` on the screen it left.
+@test
+fn a_wait_after_an_exit_looks_at_the_screen_it_left() {
+  source = "set typing 10ms\nrun app\n> q\nwait /bye"
+  (lines, _, failure) = record(source, [emit(5, "bye"), Exit(5, 0)], False)
+  assert failure == None
+  assert lines
+    == [header(80, 24), "[0.000, \"i\", \"q\"]", "[0.005, \"o\", \"bye\"]", "[0.000, \"x\", \"0\"]"]
+}
+
+@test
+fn a_wait_after_an_exit_fails_at_its_line_if_its_pattern_is_not_there() {
+  source = "set typing 10ms\nrun app\n> q\nwait /never"
+  assert failure(source, [emit(5, "bye"), Exit(5, 0)]) == Some((4, Exited(0)))
+}
+
 @test
 fn a_key_that_cannot_be_sent_fails_without_an_event() {
   (lines, _, failure) = record("run app\n> <D-a>", [], False)

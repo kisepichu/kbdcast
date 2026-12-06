@@ -33,6 +33,8 @@ mxt（kisepichu/mxt）の README の demo を kbdcast で作ったときに、�
 
 - 直し方: `pty-bun/src/pty.mjs` の `open` を、options の中に書く形にする。書き込みと close には `process.terminal` を使う。`exit` の callback は、この形では子が終わって PTY が閉じたときに来る。今の drain（`DRAIN_MS`）の仕組みは、端末を開いたまま残る孫のために残す。
 - 振る舞いの変化: `<C-c>` が、端末の foreground の process group への SIGINT として届くようになる（今は文字として読まれるだけ）。
+- 終わりの伝わり方の変化: これまでは `exit` の callback が来ず、終わりは子が終わってから `DRAIN_MS`（100 ms）後に伝わっていた。この形では、PTY が閉じたときにすぐ伝わる。そのため `examples/shell.tape`（`> kbdcast<CR>` の後に `wait /hi kbdcast`）が、`>` の行の typing の間に終わりを見て失敗するようになった。この競合は前からあり、`set typing` が 100 ms 以上なら起きていた。
+- そこで、終わりの扱いを時間に依らないものにする（`Recorder.run_tape`）。`>` か `sleep` の行の途中でアプリが終わったとき、その後に `>` と `sleep` の行が無ければ、録画を終える（これまでは「その後に端末を動かす行が無ければ」）。後に残った `wait` は、アプリが残した画面を見て、パターンがあれば通り、無ければその `wait` の行で失敗する。`wait` の途中で終わったときは、これまでどおり失敗する。
 
 ## 4. キーの帯
 

@@ -64,6 +64,28 @@ fn a_process_ended_by_a_signal_exits_with_128_and_the_signal() {
   assert code == 137
 }
 
+# The terminal is the controlling terminal of the process, so what it writes to /dev/tty comes out
+# (a password prompt reads from there).
+@test
+fn the_process_can_open_dev_tty() {
+  assert run(["sh", "-c", "echo via-tty > /dev/tty"], 80, 24, []) == ("via-tty\r\n", 0)
+}
+
+# Ctrl-C on the terminal sends SIGINT to the process. The 200 ms let the process start first.
+@test
+fn ctrl_c_interrupts_the_process() {
+  with SystemClock {
+    outcome = Fiber.timeout(3000, || {
+      with BunPty(["sh", "-c", "sleep 5"], 80, 24, "/tmp", []) {
+        (use Clock).sleep(200)
+        (use Pty).write(Bytes.encode_utf8("\u{3}"))
+        read_all(Bytes.empty())
+      }
+    })
+    assert outcome.map(|(_, code)| code) == Some(130)
+  }
+}
+
 # The first read is cut off before the output arrives, and the output arrives while no read waits
 # (at 200 ms, during the sleep); the next read still gets it.
 @test
