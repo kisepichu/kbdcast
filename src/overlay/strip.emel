@@ -1,9 +1,11 @@
 # The strip of keys under the screen: the keys pressed within FADE_MS of the last of them, in the
-# order pressed, each as a mark in vim's notation, and the row of cells that shows them.
+# order pressed, each as a mark in vim's notation (a space as `␣`), in groups of the keys pressed
+# less than GAP_MS apart, and the row of cells that shows them.
 #
 # FRICTION(008): Emela has no module doc comment (`##` attaches to the next declaration), so this
 # is a plain comment.
 
+import Key.{Char, NO_MODS}
 import Key.Notation.{print}
 import Key.Decode.{Decoded, Key, Paste, Unknown}
 import Vt.Width.{is_wide}
@@ -12,31 +14,49 @@ import Vt.Screen.{Cell, Pen, DEFAULT_PEN, Single, WideHead, WideTail}
 ## How long the marks stay after the last of them, in milliseconds.
 pub const FADE_MS: Int = 1500
 
-## The marks pressed since the strip was last emptied, in the order pressed, and the time of the
-## last of them (`None` before the first).
-# FRICTION(035): a function cannot have the name of a field, so the field that `marks` reads is
+## How long after the last mark a key starts a new group, in milliseconds.
+pub const GAP_MS: Int = 500
+
+# FRICTION(013): Emela has no literal for the code point of a character, so the space has a name.
+const SPACE: Int = 0x20
+
+## The groups of marks pressed since the strip was last emptied, in the order pressed, and the time
+## of the last mark (`None` before the first).
+# FRICTION(035): a function cannot have the name of a field, so the field that `groups` reads is
 # `pressed`.
-pub opaque type Strip(pressed: List[String], last_ms: Option[Int])
+pub opaque type Strip(pressed: List[List[String]], last_ms: Option[Int])
 
 ## A strip with no marks.
 pub fn strip() -> Strip {
   Strip(pressed: [], last_ms: None)
 }
 
-## `s` after pressing `keys` at `at_ms`: a key is marked as `print` writes it, a paste as
-## `<Paste>`, and unknown bytes not at all. If FADE_MS have passed since the last mark, the marks
-## start again. With no marks, `s` does not change.
+## `s` after pressing `keys` at `at_ms`: a space without modifiers is marked as `␣`, another key as
+## `print` writes it, a paste as `<Paste>`, and unknown bytes not at all. The marks go at the end
+## of the last group, or start a new group if GAP_MS have passed since the last mark; if FADE_MS
+## have passed, the groups start again. With no marks, `s` does not change.
 pub fn press(s: Strip, at_ms: Int, keys: List[Decoded]) -> Strip {
   added = keys.filter_map(mark)
   if added.is_empty() {
     s
   } else {
-    Strip(pressed: marks(s, at_ms).append(added), last_ms: Some(at_ms))
+    before = groups(s, at_ms)
+    # FRICTION(090): List cannot change its last element, so the groups are reversed to reach it
+    # as the head, and reversed back.
+    pressed = (before.reverse(), s.last_ms) match {
+      ([newest, ..older], Some(last)) if at_ms - last < GAP_MS -> [
+        newest.append(added),
+        ..older,
+      ].reverse()
+      _ -> before.append([added])
+    }
+    Strip(pressed:, last_ms: Some(at_ms))
   }
 }
 
-## The marks shown at `at_ms`, in the order pressed: none from FADE_MS after the last mark on.
-pub fn marks(s: Strip, at_ms: Int) -> List[String] {
+## The groups of marks shown at `at_ms`, in the order pressed: none from FADE_MS after the last
+## mark on.
+pub fn groups(s: Strip, at_ms: Int) -> List[List[String]] {
   s.last_ms match {
     Some(last) if at_ms < last + FADE_MS -> s.pressed
     _                                    -> []
@@ -48,14 +68,20 @@ pub fn clears_at(s: Strip) -> Option[Int] {
   s.last_ms.map(|last| last + FADE_MS)
 }
 
-## The `cols` cells of the row that shows `marks`: `" " + the marks + " "` in inverse on the left,
-## and blank cells with the default pen after it. If that is too wide, the oldest marks are dropped
-## one by one behind a `…` (`" …" + the rest + " "`); if the last mark alone is too wide, its right
-## end of `cols - 2` columns is kept (`"…" + the end + " "`, with a space for a wide character that
-## the end cuts in half). With no marks, or with `cols` less than 3 when nothing fits, the row is
-## blank. A wide character (`Vt.Width.is_wide`) takes two cells, as `Vt.Screen` writes it.
-pub fn row(marks: List[String], cols: Int) -> List[Cell] {
-  fit(marks, cols) match {
+## The `cols` cells of the row that shows `groups`: `" " + the marks + " "` in inverse on the left,
+## with a space between groups, and blank cells with the default pen after it. If that is too wide,
+## the oldest marks and spaces between groups are dropped one by one behind a `…`
+## (`" …" + the rest + " "`); if the last mark alone is too wide, its right end of `cols - 2`
+## columns is kept (`"…" + the end + " "`, with a space for a wide character that the end cuts in
+## half). With no marks, or with `cols` less than 3 when nothing fits, the row is blank. A wide
+## character (`Vt.Width.is_wide`) takes two cells, as `Vt.Screen` writes it.
+pub fn row(groups: List[List[String]], cols: Int) -> List[Cell] {
+  # The marks in order with a space between two groups, each a piece that `fit` can drop.
+  # FRICTION(089): List has no `intersperse`, so the space goes before each group but the first.
+  pieces = groups.enumerate().flat_map(
+    |(index, group)| if index == 0 { group } else { [" ", ..group] },
+  )
+  fit(pieces, cols) match {
     None -> blanks(cols)
     Some(part) -> {
       shown = cells(part, Pen(inverse: True, ..DEFAULT_PEN))
@@ -66,13 +92,15 @@ pub fn row(marks: List[String], cols: Int) -> List[Cell] {
 
 fn mark(key: Decoded) -> Option[String] {
   key match {
-    Key(k)     -> Some(print(k))
-    Paste(_)   -> Some("<Paste>")
-    Unknown(_) -> None
+    Key(k) if k.code() == Char(SPACE) && k.mods() == NO_MODS -> Some("␣")
+    Key(k)                                                   -> Some(print(k))
+    Paste(_)                                                 -> Some("<Paste>")
+    Unknown(_)                                               -> None
   }
 }
 
-# The part of the row in inverse (`" " + the marks + " "`), or `None` if nothing is drawn.
+# The part of the row in inverse (`" " + the pieces + " "`), or `None` if nothing is drawn. The
+# last piece is a mark.
 fn fit(marks: List[String], cols: Int) -> Option[String] {
   whole = " #{marks.join("")} "
   marks match {

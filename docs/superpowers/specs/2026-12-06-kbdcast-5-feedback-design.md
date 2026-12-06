@@ -14,6 +14,7 @@ mxt（kisepichu/mxt）の README の demo を kbdcast で作ったときに、�
 | `>` の行の後に決まった間が欲しい | `set pause <dur>` を足す。既定は 0ms（§5） |
 | 他の repo から呼べない | `bin/kbdcast` を足す。PATH に link して使う（§6） |
 | agg の絵文字の font | README に `--font-dir` のことを書く（§7） |
+| （直す途中で見つけた）終わりの後の `wait` と `sleep` が、終わりの見える時刻で通ったり落ちたりする | 後に `>` の行が無ければ録画を終える。残った `wait` は残った画面で確かめ、`sleep` は何もしない（§3） |
 
 採らなかった案:
 
@@ -33,6 +34,10 @@ mxt（kisepichu/mxt）の README の demo を kbdcast で作ったときに、�
 
 - 直し方: `pty-bun/src/pty.mjs` の `open` を、options の中に書く形にする。書き込みと close には `process.terminal` を使う。`exit` の callback は、この形では子が終わって PTY が閉じたときに来る。今の drain（`DRAIN_MS`）の仕組みは、端末を開いたまま残る孫のために残す。
 - 振る舞いの変化: `<C-c>` が、端末の foreground の process group への SIGINT として届くようになる（今は文字として読まれるだけ）。
+- 振る舞いの変化: `run setsid -c …` はもう要らない。付けると起動の直後に終わる。子が既に session の leader なので、`setsid` は fork し（`-w` が無ければ親はすぐに終わる）、孫の TIOCSCTTY は EPERM で失敗する（PTY は最初の session の制御端末になっている）。mxt の `demo/demo.tape` と `demo/login.tape` は、kbdcast を上げるときに `setsid -c` を外す。
+- 終わりの伝わり方の変化: これまでは `exit` の callback が来ず、終わりは子が終わってから `DRAIN_MS`（100 ms）後に伝わっていた。この形では、PTY が閉じたときにすぐ伝わる。そのため `examples/shell.tape`（`> kbdcast<CR>` の後に `wait /hi kbdcast`）が、`>` の行の typing の間に終わりを見て失敗するようになった。`> q<CR>` の後に `sleep` が続く tape も同じ。この競合は前からあり、`set typing` が 100 ms 以上なら起きていた。
+- そこで、終わりの扱いを時間に依らないものにする（`Recorder.run_tape`）。`>` か `sleep` の行の途中でアプリが終わったとき、その後に `>` の行が無ければ、どこで終わりが見えても録画を終える（これまでは「その後に端末を動かす行が無ければ」）。後に残った `wait` は、アプリが残した画面を見て、パターンがあれば通り、無ければその `wait` の行で失敗する。後に残った `sleep` は、読むものが無いので何もせず、cast にもイベントを足さない（最後の frame は agg の `--last-frame-duration` が残す）。後に `>` の行があれば、どこで終わりが見えても失敗する（揺れるのはエラーの行番号だけ）。`wait` の途中で終わったときは、これまでどおり失敗する。
+- この規則では、最後の `>` の行の後に `sleep` だけが続く tape（`>` の行が無い tape も）で、アプリが 0 でない終了コードで落ちても、録画は成功する（cast の `x` に終了コードが残る）。これまでも、最後の行の `sleep` の間に落ちれば成功だったので、落ちたことを見つける仕組みではなかった。`<C-c>` の 130 のように意図した 0 以外の終了もあるので、失敗にはしない。
 
 ## 4. キーの帯
 
@@ -77,8 +82,8 @@ overlay（`src/overlay.emel`）は、`row(marks(…))` を `row(groups(…))` �
 - bash の script。repo の `bin/kbdcast` を PATH の上のディレクトリに symlink して使う。
 - 動き:
   1. 自分の実体（`readlink -f`）から repo の場所を決める。
-  2. `mise -C <repo> env -s bash` を eval して、repo で固定した道具（emela、bun）と `EMELA_JS_HOST` を使う。呼んだ所の cwd は変えないので、tape と cast のパスは呼んだ所から読む。
-  3. `emela run <repo>/cli -- "$@"`。stdout はそのまま。stderr からは、emela 自身が書く 2 種類の行（ld.so の `weak version 'GLIBC_…' not found`、program を起動する前の ``running `…` ``）だけを落とす。終了コードは `emela run` のもの。
+  2. `mise -C <repo> which emela` と `mise -C <repo> which bun` で、repo で固定した道具の絶対パスを得る。PATH は変えない。そうしないと、tape の `run` のプロセスまで kbdcast の道具（node、`RUSTUP_TOOLCHAIN` など）で動き、呼んだ repo で固定した道具が黙って置き換わる。呼んだ所の cwd も変えないので、tape と cast のパスは呼んだ所から読む。
+  3. `EMELA_JS_HOST=<bun> <emela> run <repo>/cli -- "$@"`。stdout はそのまま。stderr からは、emela 自身が書く 2 種類の行（ld.so の `weak version 'GLIBC_…' not found`、program を起動する前の ``running `…` ``）だけを落とす。終了コードは `emela run` のもの。tape の `run` のプロセスにも渡る環境変数は `EMELA_JS_HOST` だけ。
 - 回り道: 0.28.2 で直に起動できないために、`emela run` の行を落としている。friction のメモに記録し、`# FRICTION(NNN)` を付ける。Emela を 0.29 に上げるときに、`emela build` と `bun main.mjs` に変える。
 - agg は含めない。README に、使う側の `mise.toml` での固定のしかたを書く。
 
@@ -100,8 +105,9 @@ repo の直下に `README.md`（日本語）を作る。中身:
 | 帯 | `␣` と、修飾の付いた Space。区切りの境（`GAP_MS` の 499 と 500）。帯が消えた後の press は新しいまとまり。1 つの press の印は同じまとまり。§4 の `row` の例 |
 | overlay | 性質テストを `groups` に合わせる |
 | tape | `set pause` を `run` の前と後に書いたとき。誤った `<dur>` の message |
-| recorder | `TestDriver` で、pause のあとに `idle(pause)` が来ること、pause 0 では来ないこと、pause の途中の終了 |
-| smoke | `/dev/tty` から読む使い捨ての tape を `setsid` 無しで rec する。`bin/kbdcast` を別のディレクトリから呼び、stderr に emela の行が出ないことと終了コード。examples の vim の tape を GIF にし、帯の `␣` と区切りを frame で見る |
+| recorder | `TestDriver` で、pause のあとに `idle(pause)` が来ること、pause 0 では来ないこと、pause の途中の終了。終わりの後に `wait`、`sleep`、`set` だけが残るとき、録画を終えて残りの行を呼ぶこと。間に `wait` や `sleep` があっても、後の `>` の行で失敗すること |
+| LiveDriver | 終わりの後の `wait` が、残った画面にパターンがあれば通り、無ければその行で `Exited` になること。終わりの後の `sleep` が cast に何も足さないこと |
+| smoke | `/dev/tty` から読む使い捨ての tape を `setsid` 無しで rec する。`bin/kbdcast` を別のディレクトリから呼び、stderr に emela の行が出ないこと、終了コード、tape の `run` のプロセスに kbdcast の道具が渡らないこと。使い捨ての vim の tape を GIF にし、帯の `␣` と区切りを frame で見る（`examples/vim.tape` は `<Esc>` から `:` まで 330 ms で、区切りが出ない） |
 
 ## 9. 全体設計への反映
 

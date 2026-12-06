@@ -15,6 +15,7 @@ kbdcast は、端末アプリのデモ GIF を、操作を書いた tape から�
 | `pty/` | effect Pty の宣言だけ | 置かない |
 | `pty-bun/` | handler BunPty | ここだけ |
 | `cli/` | main | 置かない |
+| `bin/` | `kbdcast` のコマンド（bash。PATH に link して他の repo から呼ぶ。`README.md`） | — |
 | `examples/` | tape の例（E2E の smoke に使う。cast から GIF を作る agg は `mise.toml` で固定している） | — |
 | `wish/` | 理想のコード（src の外）。`wish/README.md` | — |
 | `friction/` | 回り道の記録。`friction/README.md` | — |

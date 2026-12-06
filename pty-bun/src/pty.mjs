@@ -19,8 +19,12 @@ function wake(pty) {
 // Starts `argv` on a new terminal of `cols` × `rows` in `cwd`, with the environment of this process and the
 // `NAME=value` entries of `env` over it. When the process cannot start, the result holds the reason (`openError`).
 export function open(argv, cols, rows, cwd, env) {
-  const pty = { chunks: [], waiter: null, eof: false, exited: false, drained: false, code: -1, error: "", process: null };
-  pty.terminal = new Bun.Terminal({
+  const pty = { chunks: [], waiter: null, eof: false, exited: false, drained: false, code: -1, error: "", process: null, terminal: null };
+  const overrides = Object.fromEntries(env.map((entry) => [entry.slice(0, entry.indexOf("=")), entry.slice(entry.indexOf("=") + 1)]));
+  // The terminal is given as options, not as a Bun.Terminal made beforehand: only then does the process start a
+  // session with the terminal as its controlling terminal (setsid and TIOCSCTTY), so that it can open /dev/tty and
+  // Ctrl-C sends it SIGINT (oven-sh/bun#33237).
+  const terminal = {
     cols,
     rows,
     data(_terminal, bytes) {
@@ -31,15 +35,14 @@ export function open(argv, cols, rows, cwd, env) {
       pty.eof = true;
       wake(pty);
     },
-  });
-  const overrides = Object.fromEntries(env.map((entry) => [entry.slice(0, entry.indexOf("=")), entry.slice(entry.indexOf("=") + 1)]));
+  };
   try {
-    pty.process = Bun.spawn(argv, { terminal: pty.terminal, cwd, env: { ...process.env, ...overrides } });
+    pty.process = Bun.spawn(argv, { terminal, cwd, env: { ...process.env, ...overrides } });
   } catch (error) {
-    pty.terminal.close();
     pty.error = error instanceof Error ? error.message : String(error);
     return pty;
   }
+  pty.terminal = pty.process.terminal;
   pty.process.exited.then((code) => {
     pty.exited = true;
     pty.code = code;

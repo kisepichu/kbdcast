@@ -37,6 +37,7 @@
   VT の画面（`src/vt/screen.emel` の `Screen`、`FRICTION(035)` の印）: 欄の名前を `col_count` と `row_count` にした。読む関数の `cols` と `rows` は計画の Interfaces のまま。3 つ目の欄 `grid` は、wish でも読む関数（`lines`）と名前が違ったので、そのまま
   VT の解釈（`src/vt/terminal.emel` の `Terminal`、`FRICTION(035)` の印）: 見えている方の画面の欄を `active`、もう一方を `inactive` にした。読む関数の `screen` は計画の Interfaces のまま。primary と alternate を入れ替える所（`to_alternate`、`to_primary`）では、「見えている方」と「もう一方」の名前の方が avt の `buffer` と `other_buffer` に近く読みやすいので、名前の付け替えはほとんどコストになっていない。欄の大きさも画面と揃えて `col_count` と `row_count` にしたが、これは E0334 によるものではない（`cols` と `rows` を読む公開の関数は無い）
   キーの帯（`src/overlay/strip.emel` の `Strip`、`FRICTION(035)` の印）: 欄の名前を `pressed`（最後に空にしてから押した印）にした。関数の `marks` は計画の Interfaces のまま。欄は見えなくなった印も持ち続けるので、「見えている印」の `marks` と名前が違う方がかえって正確で、名前の付け替えはほとんどコストになっていない
+  キーの帯のまとまり（サブプロジェクト 5 の Task 2）: 読む関数を `groups` に替え、欄はまとまりの List の `pressed` のままにした（`FRICTION(035)` の印）。素直な名前の `groups` は関数と E0334 でぶつかる。wish（`wish/strip_groups.emel:12`）は、この制約を知っていたので、最初から欄を `shown` と書いた。欄は見えなくなったまとまりも持ち続けるので、`shown` より `pressed` の方が中身に合う
 - コスト:
   読むだけの関数 2 つ（6 行）と、欄の名前の接頭辞。欄は外から見えないので API には出ない。consumer の側のコストは、読むたびの `()` だけ（encode の 2 か所など）。普段のコードに基盤レベルは漏れていない
 - spec: `[module.opaque]`、`[data.type]`（「Such a function MUST NOT have the name of a field of that type (E0334)」）、`[type.rules]`（method call の探索の (1) 欄と (2) モジュールの関数）、`proposals/method-call.md:78`、`spec/diagnostics.md` の E0334

@@ -25,6 +25,7 @@
   with TestClock, TestStdout, FakePty(echo),
     LiveDriver(tape.cols, tape.rows, tape.command.text) {
   ```
+  キーの帯の wish（`wish/strip_groups.emel:26-27`、サブプロジェクト 5 の計画の Task 2）: guard の長い腕を `->` で終え、本体の `before.update_last(...)` を次の行に書いた
 - 診断:
   wish check（v0.28.2）: 腕ごとに、`->` の後ろを指す ``error[E0118]: expected expression`` と、次の行の String の後ろを指す ``error[E0110]: expected `->` `` の 2 つ（3 つの腕で 6）。本体の String を次の腕のパターンと読んでいる。help は無い
   実装の途中の `emela check`（2026-11-28）: 同じ E0118 と E0110 に加えて、String の中の補間ごとに ``error[E0117]: string interpolation is not allowed in a pattern``（5）、``error[E0301]: type mismatch: expected `Reason`, found `String` ``（3）、後ろの腕ごとの ``warning[W0301]: unreachable match arm``（5）。本体をパターンと読んだ後追いで、どれも「`->` の後で改行できない」とは言わない
@@ -32,10 +33,12 @@
   repo の外の使い捨ての Pome での最小の形（v0.28.2、2026-11-28）: `n match { 0 ->⏎"zero"⏎_ -> "other" }` は E0118、E0110、``E0301: type mismatch: expected `Int`, found `String` `` の 3 つ。`with SystemClock,⏎SystemStdout { ... }` は E0110 が 2、E0122、E0217 の 4 つ。どちらも help は無い
   cli の main の wish の `:42-43` には、診断が届かなかった（`:41` の `} catch {` が先に ``E0122: expected newline or `}` after statement`` になった。016 に数えた）
   LiveDriver のテストの `with` の `,` の後の改行（Task 5 の hook、`task-5-report.md` の「Hook output」の 1）: `emela fmt --check` に、`28:53` の `,` を指す ``error[E0110]: expected type name`` と ``error[E0110]: expected `{` ``、`29:65` の `{` を指す ``error[E0122]: expected newline or `}` after statement`` の 3 つ。`emela check` には、同じ 3 つに加えて `Recorder.Live` の E0205 と、`Live` と `LiveDriver` の E0211 が出た。cli の `with` の E0217 にあたるものは出ていない。help は無い
+  キーの帯の wish の check（v0.28.2、2026-12-06）: `26:67` の `->` の後ろを指す E0118 と、次の行を指す E0118 が 2 つ、E0110、E0122。help は無い
 - 回避策:
   `->` の後ろを block にして、本体を次の行に書いた（`CannotSend(...) -> {⏎"..."⏎}` と `TimedOut(...) -> {⏎"..."⏎}`）。腕を 1 行に書くと幅 100 を超え、fmt は本体でなくパターンの引数の列を割る（`CannotSend(⏎Unencodable(key:, reason:),⏎) -> "..."`、`[fmt.wrap]`）。`CannotSend` の 2 つの腕は、キーを送れない理由の文を `unsendable(reason)` に分けて 1 つの腕にした（同じ前置きの `cannot send <key>:` を 2 度書かないためでもあり、回り道ではない）
   `with` は項目を 1 行に書き、fmt が `BunPty(...)` の引数の列を割る形（`with BunPty(⏎...,⏎), SystemClock, SystemStdout {`）にした
   LiveDriver のテストの `with` も、項目を 1 行に書いて直した（1 行の変更）。commit した `test/live_test.emel:30` は、option C で `LiveDriver` が項目から消えたので、`with TestClock, TestStdout, FakePty(echo) {` の 1 行に収まる
+  キーの帯は、腕を 1 行に書き、fmt が本体の List の literal を割る形（`-> [⏎newest.append(added),⏎..older,⏎].reverse()`）にした
   どれも `[lex.continuation]` の決まった形に直しただけなので、コードに印は付けない
 - コスト: block の `{` と `}` の 2 行が 2 つの腕に増えた。普段のコードに基盤レベルは漏れていない。直すには `[lex.continuation]` と `[fmt.wrap]` を引く必要があった。診断は本体をパターン（腕）や項目を式の文と読んだ後追いを重ね、直す所（`->` や `,` の後の改行）を指さない
 - spec: `[lex.continuation]`（続くのは、次の行が二項演算子、`.`、`escape`、`match {`、`else`、`->` で始まるとき、名前か `{` が後ろに来る `fails` か `uses` で始まるとき、error の集合の途中の行の次の行が `|` で始まるときと、開いた `(` `[` の中だけ。行末の `->` や `,` では続かない）、`[fmt.wrap]`（「The formatter does not break after the `=` of a binding or after the `->` of an arm, because an expression at the start of a line starts a new statement.」）、`[grammar.expr]`（`with_expr = "with" with_item { "," with_item } block`）、`spec/diagnostics.md` の E0118、E0110
