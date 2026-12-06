@@ -1,5 +1,7 @@
 # kbdcast
 
+[日本語](README.ja.md)
+
 Deterministic terminal recordings with a keystroke overlay, driven by tape files.
 
 ```sh
