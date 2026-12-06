@@ -4,5 +4,5 @@ set typing 30ms
 run vim --clean -n /tmp/kbdcast-example.txt
 wait /kbdcast-example
 > ihello from kbdcast<Esc>
-sleep 300ms
+sleep 700ms
 > :wq<CR>

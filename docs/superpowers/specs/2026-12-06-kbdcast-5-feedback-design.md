@@ -107,7 +107,7 @@ repo の直下に `README.md`（日本語）を作る。中身:
 | tape | `set pause` を `run` の前と後に書いたとき。誤った `<dur>` の message |
 | recorder | `TestDriver` で、pause のあとに `idle(pause)` が来ること、pause 0 では来ないこと、pause の途中の終了。終わりの後に `wait`、`sleep`、`set` だけが残るとき、録画を終えて残りの行を呼ぶこと。間に `wait` や `sleep` があっても、後の `>` の行で失敗すること |
 | LiveDriver | 終わりの後の `wait` が、残った画面にパターンがあれば通り、無ければその行で `Exited` になること。終わりの後の `sleep` が cast に何も足さないこと |
-| smoke | `/dev/tty` から読む使い捨ての tape を `setsid` 無しで rec する。`bin/kbdcast` を別のディレクトリから呼び、stderr に emela の行が出ないこと、終了コード、tape の `run` のプロセスに kbdcast の道具が渡らないこと。使い捨ての vim の tape を GIF にし、帯の `␣` と区切りを frame で見る（`examples/vim.tape` は `<Esc>` から `:` まで 330 ms で、区切りが出ない） |
+| smoke | `/dev/tty` から読む使い捨ての tape を `setsid` 無しで rec する。`bin/kbdcast` を別のディレクトリから呼び、stderr に emela の行が出ないこと、終了コード、tape の `run` のプロセスに kbdcast の道具が渡らないこと。使い捨ての vim の tape を GIF にし、帯の `␣` と区切りを frame で見る（`examples/vim.tape` は、このときは `<Esc>` から `:` まで 330 ms で、区切りが出なかった） |
 
 ## 9. 全体設計への反映
 

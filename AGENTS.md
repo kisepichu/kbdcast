@@ -16,7 +16,7 @@ kbdcast は、端末アプリのデモ GIF を、操作を書いた tape から�
 | `pty-bun/` | handler BunPty | ここだけ |
 | `cli/` | main | 置かない |
 | `bin/` | `kbdcast` のコマンド（bash。PATH に link して他の repo から呼ぶ。`README.md`） | — |
-| `examples/` | tape の例（E2E の smoke に使う。cast から GIF を作る agg は `mise.toml` で固定している） | — |
+| `examples/` | tape の例（E2E の smoke に使う。cast から GIF を作る agg は `mise.toml` で固定している）と、`vim.tape` から作った README の GIF（`vim.gif`） | — |
 | `wish/` | 理想のコード（src の外）。`wish/README.md` | — |
 | `friction/` | 回り道の記録。`friction/README.md` | — |
 | `tools/` | 検査と生成の道具（Bun 上の TypeScript）。golden を作る Rust の harness（key codec の `tools/termwiz-golden/`、VT の `tools/avt-golden/`） | — |
