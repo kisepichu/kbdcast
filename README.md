@@ -27,7 +27,7 @@ mise install
 ln -s "$PWD/bin/kbdcast" ~/.local/bin/kbdcast
 ```
 
-`bin/kbdcast` runs this checkout with its pinned toolchain while keeping your working directory and `PATH`, so tapes resolve paths and commands from wherever you invoke it.
+`bin/kbdcast` runs this checkout with its pinned toolchain while keeping your working directory and `PATH`: the tape and cast paths you pass are resolved from your working directory, and the `run` command is found on your `PATH`.
 
 ## Tape format
 
@@ -52,7 +52,7 @@ See [`examples/`](examples/) for runnable tapes.
 | `set typing <dur>`       | Delay after each key                                 | `50ms`  |
 | `set pause <dur>`        | Delay after each `>` line                            | `0ms`   |
 | `set timeout <dur>`      | Timeout for `wait`                                   | `10s`   |
-| `run <command...>`       | Command to record (required once)                    |         |
+| `run <command...>`       | Command to record (exactly once)                     |         |
 | `wait /<regex>`          | Wait until the pattern appears on screen             |         |
 | `> <keys>`               | Send keys in Vim notation (`<CR>`, `<Esc>`, `<C-c>`) |         |
 | `sleep <dur>`            | Wait (`<n>ms` or `<n>s`)                             |         |
@@ -65,6 +65,13 @@ See [`examples/`](examples/) for runnable tapes.
 Keys are rendered in Vim notation (`␣` for space) on an extra row below the screen. Keystrokes separated by 0.5s or more are separated by a space (e.g. `<Esc><Esc> ]u k g2 <CR>`), and the strip clears 1.5s after the last key.
 
 ## Rendering GIFs with agg
+
+`bin/kbdcast` does not put `agg` on your `PATH`. To use the same version outside this checkout, pin it in your project's `mise.toml` (the musl build avoids the glibc build's GLIBC 2.38 requirement):
+
+```toml
+[tools]
+"github:asciinema/agg" = { version = "1.9.0", asset_pattern = "agg-x86_64-unknown-linux-musl" }
+```
 
 `agg`'s default fonts do not include color emoji. If your terminal output uses them, pass a directory containing `NotoColorEmoji.ttf` via `--font-dir`:
 

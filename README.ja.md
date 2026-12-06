@@ -27,7 +27,7 @@ mise install
 ln -s "$PWD/bin/kbdcast" ~/.local/bin/kbdcast
 ```
 
-`bin/kbdcast` は呼び出し元の作業ディレクトリと `PATH` を保ったまま、このリポジトリで固定したツールチェインを使って CLI を実行する。そのため tape 内のパスやコマンドは呼び出し元の環境で解決される。
+`bin/kbdcast` は呼び出し元の作業ディレクトリと `PATH` を保ったまま、このリポジトリで固定したツールチェインを使って CLI を実行する。そのため、引数に渡す tape と cast のパスは呼び出し元の作業ディレクトリから解決され、`run` のコマンドは呼び出し元の `PATH` から探される。
 
 ## tape の書式
 
@@ -65,6 +65,13 @@ sleep 1s
 押したキーは画面の下に追加した 1 行に Vim 表記で表示される（空白は `␣`）。0.5 秒以上空いたキー入力の間には空白が入り（例: `<Esc><Esc> ]u k g2 <CR>`）、最後の入力から 1.5 秒後に消える。
 
 ## agg での GIF 生成
+
+`bin/kbdcast` は `agg` を `PATH` に置かない。このリポジトリの外で同じ版を使うには、使う側のプロジェクトの `mise.toml` で固定する（glibc 版は GLIBC 2.38 以上が要るため、musl 版を選ぶ）。
+
+```toml
+[tools]
+"github:asciinema/agg" = { version = "1.9.0", asset_pattern = "agg-x86_64-unknown-linux-musl" }
+```
 
 `agg` の既定フォントにはカラー絵文字が含まれていない。ターミナルの出力に絵文字を含む場合は、`NotoColorEmoji.ttf` を置いたディレクトリを `--font-dir` に指定する。
 
