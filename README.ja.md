@@ -6,7 +6,7 @@ tape ファイルからターミナルの操作を決定的に録画し、押し
 
 ![vim で入力し、画面の下の帯に押したキーが出る様子](examples/vim.gif)
 
-[`examples/vim.tape`](examples/vim.tape) を下の 3 つのコマンドで GIF にしたもの。
+[`examples/vim.tape`](examples/vim.tape) を下の 3 つのコマンドで GIF にしたもの（`agg` には `--last-frame-duration 0.5` を付けた）。
 
 ```sh
 kbdcast rec demo.tape > demo.cast
