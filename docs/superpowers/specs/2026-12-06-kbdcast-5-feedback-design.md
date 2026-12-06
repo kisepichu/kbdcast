@@ -14,6 +14,7 @@ mxt（kisepichu/mxt）の README の demo を kbdcast で作ったときに、�
 | `>` の行の後に決まった間が欲しい | `set pause <dur>` を足す。既定は 0ms（§5） |
 | 他の repo から呼べない | `bin/kbdcast` を足す。PATH に link して使う（§6） |
 | agg の絵文字の font | README に `--font-dir` のことを書く（§7） |
+| （直す途中で見つけた）終わりの後の `wait` が、終わりの見える時刻で通ったり落ちたりする | 後に `>` と `sleep` が無ければ録画を終え、残った `wait` は残った画面で確かめる（§3） |
 
 採らなかった案:
 
@@ -102,7 +103,8 @@ repo の直下に `README.md`（日本語）を作る。中身:
 | 帯 | `␣` と、修飾の付いた Space。区切りの境（`GAP_MS` の 499 と 500）。帯が消えた後の press は新しいまとまり。1 つの press の印は同じまとまり。§4 の `row` の例 |
 | overlay | 性質テストを `groups` に合わせる |
 | tape | `set pause` を `run` の前と後に書いたとき。誤った `<dur>` の message |
-| recorder | `TestDriver` で、pause のあとに `idle(pause)` が来ること、pause 0 では来ないこと、pause の途中の終了 |
+| recorder | `TestDriver` で、pause のあとに `idle(pause)` が来ること、pause 0 では来ないこと、pause の途中の終了。終わりの後に `wait` と `set` だけが残るとき、録画を終えて `wait` を呼ぶこと |
+| LiveDriver | 終わりの後の `wait` が、残った画面にパターンがあれば通り、無ければその行で `Exited` になること |
 | smoke | `/dev/tty` から読む使い捨ての tape を `setsid` 無しで rec する。`bin/kbdcast` を別のディレクトリから呼び、stderr に emela の行が出ないことと終了コード。examples の vim の tape を GIF にし、帯の `␣` と区切りを frame で見る |
 
 ## 9. 全体設計への反映
