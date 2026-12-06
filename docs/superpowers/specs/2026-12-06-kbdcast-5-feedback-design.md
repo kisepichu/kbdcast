@@ -37,6 +37,7 @@ mxt（kisepichu/mxt）の README の demo を kbdcast で作ったときに、�
 - 振る舞いの変化: `run setsid -c …` はもう要らない。付けると起動の直後に終わる。子が既に session の leader なので、`setsid` は fork し（`-w` が無ければ親はすぐに終わる）、孫の TIOCSCTTY は EPERM で失敗する（PTY は最初の session の制御端末になっている）。mxt の `demo/demo.tape` と `demo/login.tape` は、kbdcast を上げるときに `setsid -c` を外す。
 - 終わりの伝わり方の変化: これまでは `exit` の callback が来ず、終わりは子が終わってから `DRAIN_MS`（100 ms）後に伝わっていた。この形では、PTY が閉じたときにすぐ伝わる。そのため `examples/shell.tape`（`> kbdcast<CR>` の後に `wait /hi kbdcast`）が、`>` の行の typing の間に終わりを見て失敗するようになった。`> q<CR>` の後に `sleep` が続く tape も同じ。この競合は前からあり、`set typing` が 100 ms 以上なら起きていた。
 - そこで、終わりの扱いを時間に依らないものにする（`Recorder.run_tape`）。`>` か `sleep` の行の途中でアプリが終わったとき、その後に `>` の行が無ければ、どこで終わりが見えても録画を終える（これまでは「その後に端末を動かす行が無ければ」）。後に残った `wait` は、アプリが残した画面を見て、パターンがあれば通り、無ければその `wait` の行で失敗する。後に残った `sleep` は、読むものが無いので何もせず、cast にもイベントを足さない（最後の frame は agg の `--last-frame-duration` が残す）。後に `>` の行があれば、どこで終わりが見えても失敗する（揺れるのはエラーの行番号だけ）。`wait` の途中で終わったときは、これまでどおり失敗する。
+- この規則では、最後の `>` の行の後に `sleep` だけが続く tape（`>` の行が無い tape も）で、アプリが 0 でない終了コードで落ちても、録画は成功する（cast の `x` に終了コードが残る）。これまでも、最後の行の `sleep` の間に落ちれば成功だったので、落ちたことを見つける仕組みではなかった。`<C-c>` の 130 のように意図した 0 以外の終了もあるので、失敗にはしない。
 
 ## 4. キーの帯
 
@@ -104,8 +105,8 @@ repo の直下に `README.md`（日本語）を作る。中身:
 | 帯 | `␣` と、修飾の付いた Space。区切りの境（`GAP_MS` の 499 と 500）。帯が消えた後の press は新しいまとまり。1 つの press の印は同じまとまり。§4 の `row` の例 |
 | overlay | 性質テストを `groups` に合わせる |
 | tape | `set pause` を `run` の前と後に書いたとき。誤った `<dur>` の message |
-| recorder | `TestDriver` で、pause のあとに `idle(pause)` が来ること、pause 0 では来ないこと、pause の途中の終了。終わりの後に `wait` と `set` だけが残るとき、録画を終えて `wait` を呼ぶこと |
-| LiveDriver | 終わりの後の `wait` が、残った画面にパターンがあれば通り、無ければその行で `Exited` になること |
+| recorder | `TestDriver` で、pause のあとに `idle(pause)` が来ること、pause 0 では来ないこと、pause の途中の終了。終わりの後に `wait`、`sleep`、`set` だけが残るとき、録画を終えて残りの行を呼ぶこと。間に `wait` や `sleep` があっても、後の `>` の行で失敗すること |
+| LiveDriver | 終わりの後の `wait` が、残った画面にパターンがあれば通り、無ければその行で `Exited` になること。終わりの後の `sleep` が cast に何も足さないこと |
 | smoke | `/dev/tty` から読む使い捨ての tape を `setsid` 無しで rec する。`bin/kbdcast` を別のディレクトリから呼び、stderr に emela の行が出ないこと、終了コード、tape の `run` のプロセスに kbdcast の道具が渡らないこと。使い捨ての vim の tape を GIF にし、帯の `␣` と区切りを frame で見る（`examples/vim.tape` は `<Esc>` から `:` まで 330 ms で、区切りが出ない） |
 
 ## 9. 全体設計への反映
