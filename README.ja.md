@@ -4,6 +4,10 @@
 
 tape ファイルからターミナルの操作を決定的に録画し、押したキーのオーバーレイを焼き込むツール。
 
+![vim で入力し、画面の下の帯に押したキーが出る様子](examples/vim.gif)
+
+[`examples/vim.tape`](examples/vim.tape) を下の 3 つのコマンドで GIF にしたもの。
+
 ```sh
 kbdcast rec demo.tape > demo.cast
 kbdcast overlay demo.cast > demo.keys.cast

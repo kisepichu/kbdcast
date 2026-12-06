@@ -4,6 +4,10 @@
 
 Deterministic terminal recordings with a keystroke overlay, driven by tape files.
 
+![Typing in vim with the keystroke strip below the screen](examples/vim.gif)
+
+Recorded from [`examples/vim.tape`](examples/vim.tape) with the three commands below.
+
 ```sh
 kbdcast rec demo.tape > demo.cast
 kbdcast overlay demo.cast > demo.keys.cast
