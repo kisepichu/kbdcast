@@ -1,0 +1,441 @@
+# wish-target: src/overlay/strip.emel
+# The strip of keys under the screen, in groups: keys pressed with less than GAP_MS between them
+# are one group, and the row puts a space between groups. A space key is `␣`.
+
+import Key.{Char, NO_MODS}
+import Key.Notation.{print}
+import Key.Decode.{Decoded, Key, Paste, Unknown}
+import Vt.Screen.{Cell}
+
+pub const FADE_MS: Int = 1500
+pub const GAP_MS: Int = 500
+
+pub opaque type Strip(shown: List[List[String]], last_ms: Option[Int])
+
+pub fn strip() -> Strip {
+  Strip(shown: [], last_ms: None)
+}
+
+pub fn press(s: Strip, at_ms: Int, keys: List[Decoded]) -> Strip {
+  added = keys.filter_map(mark)
+  if added.is_empty() {
+    s
+  } else {
+    before = groups(s, at_ms)
+    shown = s.last_ms match {
+      Some(last) if !before.is_empty() && at_ms - last < GAP_MS ->
+        before.update_last(|group| group.append(added))
+      _ -> before.append([added])
+    }
+    Strip(shown:, last_ms: Some(at_ms))
+  }
+}
+
+pub fn groups(s: Strip, at_ms: Int) -> List[List[String]] {
+  s.last_ms match {
+    Some(last) if at_ms < last + FADE_MS -> s.shown
+    _                                    -> []
+  }
+}
+
+pub fn clears_at(s: Strip) -> Option[Int] {
+  s.last_ms.map(|last| last + FADE_MS)
+}
+
+pub fn row(groups: List[List[String]], cols: Int) -> List[Cell] {
+  # The marks, with a space between groups, so that the oldest can be dropped one by one.
+  pieces = groups.intersperse([" "]).flatten()
+  fit(pieces, cols) match {
+    None       -> blanks(cols)
+    Some(part) -> inverse(part).append(blanks(cols - width(part)))
+  }
+}
+
+fn mark(key: Decoded) -> Option[String] {
+  key match {
+    Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+    Key(k)     -> Some(print(k))
+    Paste(_)   -> Some("<Paste>")
+    Unknown(_) -> None
+  }
+}
+
+# --- wish check (emela 0.28.2) ---
+# warning[W0203]: `github.com/emela-lang/brix` is written for emela 0.27.0; this is 0.28.2
+#    ─[ /home/kise/.emela/pomes/github.com/emela-lang/brix@v0.4.0/Pome.toml ]
+#    = note: it is built anyway; errors inside it may come from changes between the versions
+#
+# error[E0105]: unrecognized character `\'`
+#     ╭─[ src/overlay/strip.emel:56:32 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                                ┬  
+#     │                                ╰── 
+# ────╯
+#
+# error[E0105]: unrecognized character `\'`
+#     ╭─[ src/overlay/strip.emel:56:34 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                                  ┬  
+#     │                                  ╰── 
+# ────╯
+#
+# error[E0118]: expected expression
+#     ╭─[ src/overlay/strip.emel:26:67 ]
+#     │
+#  26 │       Some(last) if !before.is_empty() && at_ms - last < GAP_MS ->
+#     │                                                                   ┬  
+#     │                                                                   ╰── 
+# ────╯
+#
+# error[E0110]: expected `->`
+#     ╭─[ src/overlay/strip.emel:27:15 ]
+#     │
+#  27 │         before.update_last(|group| group.append(added))
+#     │               ┬  
+#     │               ╰── 
+# ────╯
+#
+# error[E0118]: expected expression
+#     ╭─[ src/overlay/strip.emel:27:15 ]
+#     │
+#  27 │         before.update_last(|group| group.append(added))
+#     │               ┬  
+#     │               ╰── 
+# ────╯
+#
+# error[E0122]: expected newline or `}` after match arm
+#     ╭─[ src/overlay/strip.emel:27:16 ]
+#     │
+#  27 │         before.update_last(|group| group.append(added))
+#     │                ─────┬─────  
+#     │                     ╰─────── 
+# ────╯
+#
+# error[E0118]: expected expression
+#     ╭─[ src/overlay/strip.emel:56:32 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                                ┬  
+#     │                                ╰── 
+# ────╯
+#
+# error[E0110]: expected `)`
+#     ╭─[ src/overlay/strip.emel:56:34 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                                  ┬  
+#     │                                  ╰── 
+# ────╯
+#
+# error[E0110]: expected `->`
+#     ╭─[ src/overlay/strip.emel:56:34 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                                  ┬  
+#     │                                  ╰── 
+# ────╯
+#
+# error[E0118]: expected expression
+#     ╭─[ src/overlay/strip.emel:56:34 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                                  ┬  
+#     │                                  ╰── 
+# ────╯
+#
+# error[E0122]: expected newline or `}` after match arm
+#     ╭─[ src/overlay/strip.emel:56:35 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                                   ┬  
+#     │                                   ╰── 
+# ────╯
+#
+# error[E0211]: cannot find value `fit` in this scope
+#     ╭─[ src/overlay/strip.emel:48:3 ]
+#     │
+#  48 │   fit(pieces, cols) match {
+#     │   ─┬─  
+#     │    ╰─── 
+# ────╯
+#
+# error[E0211]: cannot find value `blanks` in this scope
+#     ╭─[ src/overlay/strip.emel:49:19 ]
+#     │
+#  49 │     None       -> blanks(cols)
+#     │                   ───┬──  
+#     │                      ╰──── 
+# ────╯
+#
+# error[E0211]: cannot find value `inverse` in this scope
+#     ╭─[ src/overlay/strip.emel:50:19 ]
+#     │
+#  50 │     Some(part) -> inverse(part).append(blanks(cols - width(part)))
+#     │                   ───┬───  
+#     │                      ╰───── 
+# ────╯
+#
+# error[E0211]: cannot find value `blanks` in this scope
+#     ╭─[ src/overlay/strip.emel:50:40 ]
+#     │
+#  50 │     Some(part) -> inverse(part).append(blanks(cols - width(part)))
+#     │                                        ───┬──  
+#     │                                           ╰──── 
+# ────╯
+#
+# error[E0211]: cannot find value `width` in this scope
+#     ╭─[ src/overlay/strip.emel:50:54 ]
+#     │
+#  50 │     Some(part) -> inverse(part).append(blanks(cols - width(part)))
+#     │                                                      ──┬──  
+#     │                                                        ╰──── 
+# ────╯
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#      ╭─[ src/overlay.emel:139:41 ]
+#      │
+#  139 │   (Vt.lines(vt).append([Strip.row(Strip.marks(s, t), cols)]), (Int.min(col, cols - 1), row))
+#      │                                         ──┬──  
+#      │                                           ╰──── 
+# ─────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#      ╭─[ test/overlay_test.emel:234:57 ]
+#      │
+#  234 │         assert seen(drawn, rows) == expected(app, Strip.marks(strip, t))
+#      │                                                         ──┬──  
+#      │                                                           ╰──── 
+# ─────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:41:16 ]
+#     │
+#  41 │   assert Strip.marks(Strip.strip(), 0) == []
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:48:16 ]
+#     │
+#  48 │   assert Strip.marks(s, 0) == ["a", "<Esc>", "<Paste>"]
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:55:16 ]
+#     │
+#  55 │   assert Strip.marks(s, 0) == ["<C-S-a>", "<Space>"]
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:61:16 ]
+#     │
+#  61 │   assert Strip.marks(later, 1000) == ["a", "<Esc>", "<Paste>", "b"]
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:62:16 ]
+#     │
+#  62 │   assert Strip.marks(later, 2499) == ["a", "<Esc>", "<Paste>", "b"]
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:63:16 ]
+#     │
+#  63 │   assert Strip.marks(later, 2500) == []
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:71:16 ]
+#     │
+#  71 │   assert Strip.marks(again, 2500) == ["c"]
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:79:16 ]
+#     │
+#  79 │   assert Strip.marks(same, 1499) == ["a", "<Esc>", "<Paste>"]
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0212]: module `Overlay.Strip` has no `marks`
+#     ╭─[ test/strip_test.emel:80:16 ]
+#     │
+#  80 │   assert Strip.marks(same, 1500) == []
+#     │                ──┬──  
+#     │                  ╰──── 
+# ────╯
+#    = help: did you mean `mark`?
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:90:21 ]
+#     │
+#  90 │   assert Strip.row(["a", "<Esc>"], 10) == narrow(" a<Esc> ").append(blanks(2))
+#     │                     ─┬─  
+#     │                      ╰─── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:90:26 ]
+#     │
+#  90 │   assert Strip.row(["a", "<Esc>"], 10) == narrow(" a<Esc> ").append(blanks(2))
+#     │                          ───┬───  
+#     │                             ╰───── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:95:21 ]
+#     │
+#  95 │   assert Strip.row(["abc", "<Esc>", "<CR>"], 10) == narrow(" …<CR> ").append(blanks(3))
+#     │                     ──┬──  
+#     │                       ╰──── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:95:28 ]
+#     │
+#  95 │   assert Strip.row(["abc", "<Esc>", "<CR>"], 10) == narrow(" …<CR> ").append(blanks(3))
+#     │                            ───┬───  
+#     │                               ╰───── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:95:37 ]
+#     │
+#  95 │   assert Strip.row(["abc", "<Esc>", "<CR>"], 10) == narrow(" …<CR> ").append(blanks(3))
+#     │                                     ───┬──  
+#     │                                        ╰──── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:96:21 ]
+#     │
+#  96 │   assert Strip.row(["abc", "<Esc>", "<CR>"], 12) == narrow(" …<Esc><CR> ")
+#     │                     ──┬──  
+#     │                       ╰──── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:96:28 ]
+#     │
+#  96 │   assert Strip.row(["abc", "<Esc>", "<CR>"], 12) == narrow(" …<Esc><CR> ")
+#     │                            ───┬───  
+#     │                               ╰───── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#     ╭─[ test/strip_test.emel:96:37 ]
+#     │
+#  96 │   assert Strip.row(["abc", "<Esc>", "<CR>"], 12) == narrow(" …<Esc><CR> ")
+#     │                                     ───┬──  
+#     │                                        ╰──── 
+# ────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#      ╭─[ test/strip_test.emel:101:21 ]
+#      │
+#  101 │   assert Strip.row(["<PageDown>"], 6) == narrow("…own> ")
+#      │                     ──────┬─────  
+#      │                           ╰─────── 
+# ─────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#      ╭─[ test/strip_test.emel:106:21 ]
+#      │
+#  106 │   assert Strip.row(["あい"], 6)
+#      │                     ───┬──  
+#      │                        ╰──── 
+# ─────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#      ╭─[ test/strip_test.emel:108:21 ]
+#      │
+#  108 │   assert Strip.row(["ああああ"], 6)
+#      │                     ─────┬────  
+#      │                          ╰────── 
+# ─────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#      ╭─[ test/strip_test.emel:114:21 ]
+#      │
+#  114 │   assert Strip.row(["ああああ"], 5) == List.flatten([narrow("… "), wide(HIRAGANA_A), narrow(" ")])
+#      │                     ─────┬────  
+#      │                          ╰────── 
+# ─────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#      ╭─[ test/strip_test.emel:119:21 ]
+#      │
+#  119 │   assert Strip.row(["x"], 2) == blanks(2)
+#      │                     ─┬─  
+#      │                      ╰─── 
+# ─────╯
+#
+# error[E0301]: type mismatch: expected `List[String]`, found `String`
+#      ╭─[ test/overlay_test.emel:144:49 ]
+#      │
+#  144 │   assert Vt.lines(drawn).drop(2) == [Strip.row(["<Paste>"], 6)]
+#      │                                                 ────┬────  
+#      │                                                     ╰────── 
+# ─────╯
+#
+# error[E0301]: type mismatch: expected `List[List[String]]`, found `List[String]`
+#      ╭─[ test/overlay_test.emel:204:16 ]
+#      │
+#  204 │     [Strip.row(marks, cols)],
+#      │                ──┬──  
+#      │                  ╰──── 
+# ─────╯
+#    = note: the mismatch is between `List[String]` and `String`
+#
+# warning[W0301]: unreachable match arm
+#     ╭─[ src/overlay/strip.emel:28:7 ]
+#     │
+#  28 │       _ -> before.append([added])
+#     │       ┬  
+#     │       ╰── 
+# ────╯
+#
+# error[E0313]: type `List[List[String]]` has no field or function `intersperse`
+#     ╭─[ src/overlay/strip.emel:47:19 ]
+#     │
+#  47 │   pieces = groups.intersperse([" "]).flatten()
+#     │                   ─────┬─────  
+#     │                        ╰─────── 
+# ────╯
+#
+# error[E0305]: wrong number of arguments: `Char` takes 1, found 0
+#     ╭─[ src/overlay/strip.emel:56:27 ]
+#     │
+#  56 │     Key(k) if k.code() == Char(' ') && k.mods() == NO_MODS -> Some("␣")
+#     │                           ───┬──  
+#     │                              ╰──── 
+# ────╯
+#
+# 44 errors, 2 warnings
+# --- end wish check ---
