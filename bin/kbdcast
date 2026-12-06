@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# kbdcast from any directory: `kbdcast rec <tape>`, `kbdcast overlay <cast>`. Link this file into a
+# directory on PATH. It runs the cli of this checkout with the tools that its mise.toml pins, in
+# the directory it is called from, so paths are read from there.
+set -euo pipefail
+
+root=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+eval "$(mise -C "$root" env -s bash)"
+
+# FRICTION(091): the main.mjs that Emela 0.28.2 builds does not start main when the JS host runs
+# it, so the cli goes through `emela run`, and the two kinds of lines that emela itself writes to
+# stderr are dropped: the warning of the dynamic loader about GLIBC (friction 001) and the
+# ``running `…` `` line before the program starts. The rest of stderr passes as it is.
+exec 3>&1
+emela run "$root/cli" -- "$@" 2>&1 1>&3 3>&- |
+  awk '/weak version .GLIBC_[0-9.]+. not found/ { next }
+       !started && /^running `/ { started = 1; next }
+       { print; fflush() }' >&2
