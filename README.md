@@ -1,39 +1,36 @@
 # kbdcast
 
-端末アプリのデモ GIF を、操作を書いた tape から決定的に作る。押したキーは、画面の下に足した 1 行の帯に出る。
+Deterministic terminal recordings with a keystroke overlay, driven by tape files.
 
-```mermaid
-flowchart LR
-  tape -- "kbdcast rec" --> cast -- "kbdcast overlay" --> keys[キーを焼き込んだ cast] -- agg --> GIF
+```sh
+kbdcast rec demo.tape > demo.cast
+kbdcast overlay demo.cast > demo.keys.cast
+agg demo.keys.cast demo.gif
 ```
 
-Linux（x86_64）で確かめている。
+`kbdcast rec` runs a command in a PTY from a tape file and writes an [asciicast v3](https://docs.asciinema.org/manual/asciicast/v3/) recording (with `i` input events) to stdout. `kbdcast overlay` renders those keystrokes into a one-row strip below the terminal, ready for [agg](https://github.com/asciinema/agg) to convert to GIF.
 
-## 入れ方
+`kbdcast overlay` also accepts any asciicast v3 file with input events (such as recordings from `asciinema rec --capture-input`).
 
-[mise](https://mise.jdx.dev/) を使う。Emela、Bun、agg の版は `mise.toml` で固定している。
+Tested on Linux (`x86_64`).
+
+## Install
+
+Requires [mise](https://mise.jdx.dev/). `mise.toml` pins Emela, Bun, and `agg`.
 
 ```sh
 git clone https://github.com/kisepichu/kbdcast.git
 cd kbdcast
 mise install
-ln -s "$PWD/bin/kbdcast" ~/.local/bin/kbdcast   # PATH の上のディレクトリならどこでもよい
+ln -s "$PWD/bin/kbdcast" ~/.local/bin/kbdcast
 ```
 
-`bin/kbdcast` は、この checkout の cli を、`mise.toml` で固定した emela と bun で動かす。呼んだ所のディレクトリと PATH のまま動くので、tape と cast のパスは呼んだ所から読み、tape の `run` のコマンドは呼んだ repo の道具で動く。
+`bin/kbdcast` runs this checkout with its pinned toolchain while keeping your working directory and `PATH`, so tapes resolve paths and commands from wherever you invoke it.
 
-## 使い方
-
-```sh
-kbdcast rec demo.tape > demo.cast              # tape を実行して録る
-kbdcast overlay demo.cast > demo.keys.cast     # 押したキーを画面の下の帯に焼き込む
-agg demo.keys.cast demo.gif                    # GIF にする
-```
-
-tape の例（`examples/` にもある）:
+## Tape format
 
 ```text
-" vim のデモ
+" vim demo
 set size 80x24
 set typing 60ms
 set pause 500ms
@@ -44,27 +41,30 @@ sleep 1s
 > :wq<CR>
 ```
 
-- `run` のコマンドは tape のあるディレクトリで動き、端末を制御端末として持つ（`/dev/tty` から読むパスワードの入力も動く）。`setsid -c` は要らない。付けると起動の直後に終わる。
-- `>` の行は vim の表記でキーを送る。1 キーごとに `set typing` の間（既定 50ms）、行の後に `set pause` の間（既定 0ms）待つ。
-- `wait /<pattern>` は画面にパターンが出るまで待つ。`wait` の間は、cast の時刻は進まない。
-- 文法のすべては[全体設計の §6](docs/superpowers/specs/2026-11-23-kbdcast-design.md#6-tape-言語)にある。
+See [`examples/`](examples/) for runnable tapes.
 
-帯には、最後のキーから 1.5 秒以内のキーが vim の表記で並ぶ。空白は `␣` になる。0.5 秒以上空いたキーの間には、空白が 1 つ入る（`<Esc><Esc> ]u k g2 <CR>`）。
+| Line | Meaning | Default |
+|---|---|---|
+| `" ...` | Comment | |
+| `set size <cols>x<rows>` | Terminal dimensions (before `run`) | `80x24` |
+| `set typing <dur>` | Delay after each key | `50ms` |
+| `set pause <dur>` | Delay after each `>` line | `0ms` |
+| `set timeout <dur>` | Timeout for `wait` | `10s` |
+| `run <command...>` | Command to record (required once) | |
+| `wait /<regex>` | Wait until the pattern appears on screen | |
+| `> <keys>` | Send keys in Vim notation (`<CR>`, `<Esc>`, `<C-c>`) | |
+| `sleep <dur>` | Wait (`<n>ms` or `<n>s`) | |
 
-## agg
+- `run` executes directly (no shell) in the tape's directory with a controlling TTY, so `/dev/tty` prompts and `<C-c>` work out of the box (do not wrap commands in `setsid -c`).
+- Recording time advances only during `sleep`, `typing`, and `pause`, not during `wait`.
 
-GIF にするのは [agg](https://github.com/asciinema/agg) 1.9.0。
+## Keystroke strip
 
-kbdcast を使う側の repo で固定するなら、`mise.toml` に次の行を書く。glibc 版は GLIBC 2.38 以上を要るので、musl 版を選んでいる。
+Keys are rendered in Vim notation (`␣` for space) on an extra row below the screen. Keystrokes separated by 0.5s or more are separated by a space (e.g. `<Esc><Esc> ]u k g2 <CR>`), and the strip clears 1.5s after the last key.
 
-```toml
-[tools]
-"github:asciinema/agg" = { version = "1.9.0", asset_pattern = "agg-x86_64-unknown-linux-musl" }
-```
+## Rendering GIFs with agg
 
-### 絵文字
-
-agg の既定の font には色の付いた絵文字が無い。そのため、絵文字が単色になったり、形が崩れたりする。[Noto Color Emoji](https://github.com/googlefonts/noto-emoji)（`fonts/NotoColorEmoji.ttf`）を置いたディレクトリを `--font-dir` に渡す。
+`agg`'s default fonts do not include color emoji. If your terminal output uses them, pass a directory containing `NotoColorEmoji.ttf` via `--font-dir`:
 
 ```sh
 mkdir -p ~/.cache/kbdcast-fonts
@@ -73,6 +73,6 @@ curl -fsSL -o ~/.cache/kbdcast-fonts/NotoColorEmoji.ttf \
 agg --font-dir ~/.cache/kbdcast-fonts demo.keys.cast demo.gif
 ```
 
-## 開発
+## Development
 
-[Emela](https://github.com/emela-lang/emela) で書いている。規則は [`AGENTS.md`](AGENTS.md)、設計は [`docs/superpowers/specs/`](docs/superpowers/specs/)、Emela で詰まった所の記録は [`friction/`](friction/) にある。
+Written in [Emela](https://github.com/emela-lang/emela). See [`AGENTS.md`](AGENTS.md) for conventions, [`docs/superpowers/specs/`](docs/superpowers/specs/) for specs, and [`friction/`](friction/) for language friction notes collected while building this project.
