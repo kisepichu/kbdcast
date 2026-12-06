@@ -50,6 +50,21 @@ fn set_lines_change_the_typing_and_the_timeout_of_the_steps_after_them() {
     == [press("a"), Idle(50), press("b"), Idle(7), WaitFor("x", 2000)]
 }
 
+# The pause comes once after the typing of the last key of each `>` line, and not after a sleep.
+@test
+fn set_pause_idles_after_each_keys_line() {
+  assert calls("set pause 300ms\nrun app\n> ab\nsleep 1s\nset pause 0ms\n> c", None)
+    == [press("a"), Idle(50), press("b"), Idle(50), Idle(300), Idle(1000), press("c"), Idle(50)]
+}
+
+# An exit in the pause is an exit in the `>` line.
+@test
+fn an_exit_in_the_pause_is_an_exit_in_its_keys_line() {
+  fault = Exits(ProcessExited(code: 0))
+  assert failure("set pause 1s\nrun app\n> q\nsleep 1s", 2, fault) == Some((3, Exited(0)))
+  assert failure("set pause 1s\nrun app\n> q", 2, fault) == None
+}
+
 @test
 fn a_tape_without_steps_makes_no_call() {
   assert calls("run app", None) == []

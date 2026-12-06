@@ -10,13 +10,14 @@ import Regex.{Regex, RegexSyntax, NO_FLAGS}
 import Std.Duration.{Duration}
 import Text
 
-## A tape that `parse` read: the size of the terminal, the `typing` and `timeout` that hold from
-## the start, the `run` line, and the lines after it.
+## A tape that `parse` read: the size of the terminal, the `typing`, `timeout` and `pause` that
+## hold from the start, the `run` line, and the lines after it.
 pub type Tape(
   cols: Int,
   rows: Int,
   typing: Duration,
   timeout: Duration,
+  pause: Duration,
   command: Command,
   steps: List[Step],
 )
@@ -32,6 +33,7 @@ pub enum Step {
   Wait(Int, Regex, String)
   SetTyping(Int, Duration)
   SetTimeout(Int, Duration)
+  SetPause(Int, Duration)
 }
 
 ## Why `parse` rejected a tape: the line and the column (both from 1; the column counts code points)
@@ -52,13 +54,14 @@ const GREATER_THAN: Int = 0x3E
 const BACKSLASH: Int = 0x5C
 
 # What the `set` lines before `run` decide.
-type Settings(cols: Int, rows: Int, typing: Duration, timeout: Duration)
+type Settings(cols: Int, rows: Int, typing: Duration, timeout: Duration, pause: Duration)
 
 const DEFAULTS: Settings = Settings(
   cols: 80,
   rows: 24,
   typing: Duration.milliseconds(50),
   timeout: Duration.seconds(10),
+  pause: Duration.milliseconds(0),
 )
 
 # The longest duration that a tape may give, in milliseconds: the largest Int, as the recorder
@@ -101,6 +104,7 @@ pub fn parse(source: String) -> Tape fails TapeError {
       rows: settings.rows,
       typing: settings.typing,
       timeout: settings.timeout,
+      pause: settings.pause,
       command:,
       steps: steps.reverse(),
     )
@@ -166,7 +170,7 @@ fn set(phase: Phase, span: Span, arg: Span) -> Phase fails TapeError {
       (cols, rows) = size(value)
       Before(Settings(cols:, rows:, ..settings))
     }
-    ("size", After(_, _, _)) -> fail at(span, "set size must come before run")
+    ("size", After(_, _, _))    -> fail at(span, "set size must come before run")
     ("typing", Before(settings)) -> Before(
       Settings(typing: duration(value, "set typing"), ..settings),
     )
@@ -183,8 +187,14 @@ fn set(phase: Phase, span: Span, arg: Span) -> Phase fails TapeError {
       command,
       [SetTimeout(span.line, duration(value, "set timeout")), ..steps],
     )
-    ("", _)                  -> fail at(arg, "set needs a setting")
-    _                        -> fail at(arg, "unknown setting: #{setting}")
+    ("pause", Before(settings)) -> Before(Settings(pause: duration(value, "set pause"), ..settings))
+    ("pause", After(settings, command, steps)) -> After(
+      settings,
+      command,
+      [SetPause(span.line, duration(value, "set pause")), ..steps],
+    )
+    ("", _)                     -> fail at(arg, "set needs a setting")
+    _                           -> fail at(arg, "unknown setting: #{setting}")
   }
 }
 

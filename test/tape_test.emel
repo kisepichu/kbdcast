@@ -1,7 +1,7 @@
 import Key.Notation
 import Regex
 import Std.Duration.{Duration}
-import Tape.{Step, Keys, Sleep, Wait, SetTyping, SetTimeout, TapeError}
+import Tape.{Step, Keys, Sleep, Wait, SetTyping, SetTimeout, SetPause, TapeError}
 
 # A step as text to compare: Regex has no Eq, so a Wait shows only its line and pattern.
 fn describe(step: Step) -> String {
@@ -11,6 +11,7 @@ fn describe(step: Step) -> String {
     Wait(line, _, pattern) -> "#{line} wait /#{pattern}"
     SetTyping(line, d)     -> "#{line} set typing #{d}"
     SetTimeout(line, d)    -> "#{line} set timeout #{d}"
+    SetPause(line, d)      -> "#{line} set pause #{d}"
   }
 }
 
@@ -79,6 +80,7 @@ fn parse_uses_the_defaults_without_set_lines() {
   assert tape.rows == 24
   assert tape.typing == Duration.milliseconds(50)
   assert tape.timeout == Duration.seconds(10)
+  assert tape.pause == Duration.milliseconds(0)
   assert tape.command.argv == ["x"]
   assert tape.steps.map(describe) == []
 }
@@ -88,6 +90,13 @@ fn parse_makes_a_set_line_after_run_a_step() {
   tape = Tape.parse("run x\nset typing 10ms")
   assert tape.typing == Duration.milliseconds(50)
   assert tape.steps.map(describe) == ["2 set typing 10ms"]
+}
+
+@test
+fn parse_reads_set_pause_before_run_as_a_setting_and_after_it_as_a_step() {
+  tape = Tape.parse("set pause 300ms\nrun x\n> a\nset pause 0ms")
+  assert tape.pause == Duration.milliseconds(300)
+  assert tape.steps.map(describe) == ["3 > a", "4 set pause 0ms"]
 }
 
 @test
@@ -174,6 +183,8 @@ fn parse_rejects_a_duration_that_is_not_ms_or_s() {
   assert failure("run x\nsleep fast") == (2, 7, "invalid duration: fast")
   assert failure("run x\nsleep") == (2, 6, "sleep needs a duration")
   assert failure("set typing\nrun x") == (1, 11, "set typing needs a duration")
+  assert failure("run x\nset pause 1") == (2, 11, "duration needs a unit: 1ms or 1s")
+  assert failure("set pause\nrun x") == (1, 10, "set pause needs a duration")
 }
 
 @test
