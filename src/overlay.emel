@@ -136,7 +136,7 @@ fn write(o: Overlay, t: Int, code: String, data: String) -> (Overlay, List[Strin
 fn drawing(vt: Vt.Terminal, s: Strip, t: Int) -> (List[List[Cell]], (Int, Int)) {
   (cols, _) = Vt.size(vt)
   (col, row) = Vt.cursor_position(vt)
-  (Vt.lines(vt).append([Strip.row(Strip.marks(s, t), cols)]), (Int.min(col, cols - 1), row))
+  (Vt.lines(vt).append([Strip.row(Strip.groups(s, t), cols)]), (Int.min(col, cols - 1), row))
 }
 
 # The drawing at `t`: one `o` event with the rows that changed, from the top, then the cursor, and

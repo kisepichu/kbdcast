@@ -141,7 +141,7 @@ fn step_writes_an_exit_as_it_is() {
 fn step_marks_a_paste_as_one_mark() {
   (steps, _) = run([Input(0, "\u{1b}[200~hi\u{1b}[201~")])
   drawn = fed_lines(Vt.new(6, 3), steps.flatten())
-  assert Vt.lines(drawn).drop(2) == [Strip.row(["<Paste>"], 6)]
+  assert Vt.lines(drawn).drop(2) == [Strip.row([["<Paste>"]], 6)]
 }
 
 # The golden case at `index`, which is less than the number of cases.
@@ -192,16 +192,16 @@ fn seen(drawn: Vt.Terminal, rows: Int) -> (List[List[Cell]], List[List[Cell]], O
   (lines.take(rows), lines.drop(rows), Vt.cursor(drawn))
 }
 
-# What the overlay should show for the application's terminal `app` and the strip's `marks`: the
-# screen of `app`, the row of `marks`, and the cursor of `app` with its column at most `cols - 1`.
+# What the overlay should show for the application's terminal `app` and the strip's `groups`: the
+# screen of `app`, the row of `groups`, and the cursor of `app` with its column at most `cols - 1`.
 fn expected(
   app: Vt.Terminal,
-  marks: List[String],
+  groups: List[List[String]],
 ) -> (List[List[Cell]], List[List[Cell]], Option[(Int, Int)]) {
   (cols, _) = Vt.size(app)
   (
     Vt.lines(app),
-    [Strip.row(marks, cols)],
+    [Strip.row(groups, cols)],
     Vt.cursor(app).map(|(col, row)| (Int.min(col, cols - 1), row)),
   )
 }
@@ -231,7 +231,7 @@ fn the_overlay_draws_the_screen_the_strip_and_the_cursor_after_every_event() {
           Marker(t, _) -> (app, strip, t)
           Exit(t, _)   -> (app, strip, t)
         }
-        assert seen(drawn, rows) == expected(app, Strip.marks(strip, t))
+        assert seen(drawn, rows) == expected(app, Strip.groups(strip, t))
         (o, drawn, app, strip)
       },
     )
