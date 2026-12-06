@@ -222,7 +222,8 @@ fn dimension(digits: String, value: Span, text: String) -> Int fails TapeError {
 }
 
 # The duration `<integer>ms` or `<integer>s` that `value`, the rest of a line, gives, which is at
-# most LONGEST_MS. `what` is the start of the line (`sleep`, `set typing`, `set timeout`).
+# most LONGEST_MS. `what` is the start of the line (`sleep`, `set typing`, `set timeout`,
+# `set pause`).
 fn duration(value: Span, what: String) -> Duration fails TapeError {
   cps = trim_end(value.cps)
   text = string_of(cps)

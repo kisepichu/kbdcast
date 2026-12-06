@@ -14,7 +14,7 @@
 - 回避策:
   List を逆にして、最後の要素を先頭のパターンで取り出し、変えてから逆に戻した（`FRICTION(090)` の印）
   ```emela
-  shown = (before.reverse(), s.last_ms) match {
+  pressed = (before.reverse(), s.last_ms) match {
     ([newest, ..older], Some(last)) if at_ms - last < GAP_MS -> [
       newest.append(added),
       ..older,

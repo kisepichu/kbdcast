@@ -20,7 +20,7 @@ mise install
 ln -s "$PWD/bin/kbdcast" ~/.local/bin/kbdcast   # PATH の上のディレクトリならどこでもよい
 ```
 
-`bin/kbdcast` は、この checkout の cli を、`mise.toml` で固定した道具で動かす。呼んだ所のディレクトリのまま動くので、tape と cast のパスは呼んだ所から読む。
+`bin/kbdcast` は、この checkout の cli を、`mise.toml` で固定した emela と bun で動かす。呼んだ所のディレクトリと PATH のまま動くので、tape と cast のパスは呼んだ所から読み、tape の `run` のコマンドは呼んだ repo の道具で動く。
 
 ## 使い方
 
@@ -44,7 +44,7 @@ sleep 1s
 > :wq<CR>
 ```
 
-- `run` のコマンドは tape のあるディレクトリで動き、端末を制御端末として持つ（`/dev/tty` から読むパスワードの入力も動く）。
+- `run` のコマンドは tape のあるディレクトリで動き、端末を制御端末として持つ（`/dev/tty` から読むパスワードの入力も動く）。`setsid -c` は要らない。付けると起動の直後に終わる。
 - `>` の行は vim の表記でキーを送る。1 キーごとに `set typing` の間（既定 50ms）、行の後に `set pause` の間（既定 0ms）待つ。
 - `wait /<pattern>` は画面にパターンが出るまで待つ。`wait` の間は、cast の時刻は進まない。
 - 文法のすべては[全体設計の §6](docs/superpowers/specs/2026-11-23-kbdcast-design.md#6-tape-言語)にある。

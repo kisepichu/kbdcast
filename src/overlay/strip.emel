@@ -22,11 +22,13 @@ const SPACE: Int = 0x20
 
 ## The groups of marks pressed since the strip was last emptied, in the order pressed, and the time
 ## of the last mark (`None` before the first).
-pub opaque type Strip(shown: List[List[String]], last_ms: Option[Int])
+# FRICTION(035): a function cannot have the name of a field, so the field that `groups` reads is
+# `pressed`.
+pub opaque type Strip(pressed: List[List[String]], last_ms: Option[Int])
 
 ## A strip with no marks.
 pub fn strip() -> Strip {
-  Strip(shown: [], last_ms: None)
+  Strip(pressed: [], last_ms: None)
 }
 
 ## `s` after pressing `keys` at `at_ms`: a space without modifiers is marked as `␣`, another key as
@@ -41,14 +43,14 @@ pub fn press(s: Strip, at_ms: Int, keys: List[Decoded]) -> Strip {
     before = groups(s, at_ms)
     # FRICTION(090): List cannot change its last element, so the groups are reversed to reach it
     # as the head, and reversed back.
-    shown = (before.reverse(), s.last_ms) match {
+    pressed = (before.reverse(), s.last_ms) match {
       ([newest, ..older], Some(last)) if at_ms - last < GAP_MS -> [
         newest.append(added),
         ..older,
       ].reverse()
       _ -> before.append([added])
     }
-    Strip(shown:, last_ms: Some(at_ms))
+    Strip(pressed:, last_ms: Some(at_ms))
   }
 }
 
@@ -56,7 +58,7 @@ pub fn press(s: Strip, at_ms: Int, keys: List[Decoded]) -> Strip {
 ## mark on.
 pub fn groups(s: Strip, at_ms: Int) -> List[List[String]] {
   s.last_ms match {
-    Some(last) if at_ms < last + FADE_MS -> s.shown
+    Some(last) if at_ms < last + FADE_MS -> s.pressed
     _                                    -> []
   }
 }
@@ -74,7 +76,12 @@ pub fn clears_at(s: Strip) -> Option[Int] {
 ## half). With no marks, or with `cols` less than 3 when nothing fits, the row is blank. A wide
 ## character (`Vt.Width.is_wide`) takes two cells, as `Vt.Screen` writes it.
 pub fn row(groups: List[List[String]], cols: Int) -> List[Cell] {
-  fit(pieces(groups), cols) match {
+  # The marks in order with a space between two groups, each a piece that `fit` can drop.
+  # FRICTION(089): List has no `intersperse`, so the space goes before each group but the first.
+  pieces = groups.enumerate().flat_map(
+    |(index, group)| if index == 0 { group } else { [" ", ..group] },
+  )
+  fit(pieces, cols) match {
     None -> blanks(cols)
     Some(part) -> {
       shown = cells(part, Pen(inverse: True, ..DEFAULT_PEN))
@@ -90,12 +97,6 @@ fn mark(key: Decoded) -> Option[String] {
     Paste(_)                                                 -> Some("<Paste>")
     Unknown(_)                                               -> None
   }
-}
-
-# The marks of `groups` in order, with a space between two groups, each a piece that `fit` can drop.
-# FRICTION(089): List has no `intersperse`, so the space goes before each group but the first.
-fn pieces(groups: List[List[String]]) -> List[String] {
-  groups.enumerate().flat_map(|(index, group)| if index == 0 { group } else { [" ", ..group] })
 }
 
 # The part of the row in inverse (`" " + the pieces + " "`), or `None` if nothing is drawn. The

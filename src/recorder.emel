@@ -50,9 +50,9 @@ pub error RecordError(line: Int, reason: Reason) derive Eq, Show
 ## it, and then the pause unless it is 0; `Sleep` lets its duration pass, and `Wait` waits for its
 ## pattern for the timeout; `set typing`, `set timeout` and `set pause` change them for the steps
 ## after. An exit of the application in the middle of a `Keys` or `Sleep` step ends the recording
-## if no `Keys` or `Sleep` step follows it (`> :wq<CR>`); the `Wait` steps after it still look at
-## the screen it left (`> exit<CR>` and a wait for what it printed). Anywhere else, and in the
-## middle of a `Wait`, it fails.
+## if no `Keys` step follows it (`> :wq<CR>`), wherever the exit is seen: a `Sleep` after it adds
+## nothing, and a `Wait` after it still looks at the screen it left (`> exit<CR>` and a wait for
+## what it printed). If a `Keys` step follows, and in the middle of a `Wait`, it fails.
 pub fn run_tape(tape: Tape) -> () fails RecordError uses { Driver } {
   run_steps(tape.steps, Timing(typing: tape.typing, timeout: tape.timeout, pause: tape.pause))
 }
@@ -117,12 +117,12 @@ fn exited(line: Int, code: Int, ends: Bool) -> () fails RecordError {
   if ends { () } else { fail RecordError(line, Exited(code)) }
 }
 
-# Whether `step` needs the process to be running: a `>` or a `sleep` line. A `wait` can look at the
-# screen that the process left, and a `set` line calls nothing.
+# Whether `step` needs the process to be running: a `>` line. After an exit, a `wait` looks at the
+# screen that the process left, a `sleep` has nothing to read and adds nothing to the cast, and a
+# `set` line calls nothing.
 fn needs_process(step: Step) -> Bool {
   step match {
-    Keys(_, _)  -> True
-    Sleep(_, _) -> True
-    _           -> False
+    Keys(_, _) -> True
+    _          -> False
   }
 }

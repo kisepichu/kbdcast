@@ -98,12 +98,13 @@ fn an_interrupted_read_loses_no_output() {
   }
 }
 
-# A child in the background keeps the terminal open for 5 s; the output still ends soon after the
-# process exits. The timeout counts on the timers of the host, not on the wall clock.
+# A child in the background ignores the SIGHUP that the end of the session sends, and keeps the
+# terminal open for 5 s; the output still ends soon after the process exits. The timeout counts on
+# the timers of the host, not on the wall clock.
 @test
 fn the_output_ends_soon_after_the_process_exits() {
   with SystemClock {
-    assert Fiber.timeout(3000, || run(["sh", "-c", "sleep 5 & echo bye"], 80, 24, []))
+    assert Fiber.timeout(3000, || run(["sh", "-c", "trap '' HUP; sleep 5 & echo bye"], 80, 24, []))
       == Some(("bye\r\n", 0))
   }
 }
