@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-tape ファイルから端末の操作を決定的に録画し、押したキーのオーバーレイを焼き込むツール。
+tape ファイルからターミナルの操作を決定的に録画し、押したキーのオーバーレイを焼き込むツール。
 
 ```sh
 kbdcast rec demo.tape > demo.cast
@@ -10,7 +10,7 @@ kbdcast overlay demo.cast > demo.keys.cast
 agg demo.keys.cast demo.gif
 ```
 
-`kbdcast rec` は tape に沿って PTY 上でコマンドを実行し、入力イベント（`i`）付きの [asciicast v3](https://docs.asciinema.org/manual/asciicast/v3/) を標準出力に書き出す。`kbdcast overlay` はそのキー入力を端末の下に足した 1 行の帯として描画し、[agg](https://github.com/asciinema/agg) で GIF に変換できる形にする。
+`kbdcast rec` は tape に沿って PTY 上でコマンドを実行し、入力イベント（`i`）付きの [asciicast v3](https://docs.asciinema.org/manual/asciicast/v3/) を標準出力に書き出す。`kbdcast overlay` はそのキー入力をターミナルの下に足した 1 行の帯として描画し、[agg](https://github.com/asciinema/agg) で GIF に変換できる形にする。
 
 `kbdcast overlay` は、入力イベントを含む任意の asciicast v3 ファイル（`asciinema rec --capture-input` で録画したものなど）にも使える。
 
@@ -45,17 +45,17 @@ sleep 1s
 
 実行できる例は [`examples/`](examples/) にある。
 
-| 行 | 意味 | 既定値 |
-|---|---|---|
-| `" ...` | コメント | |
-| `set size <cols>x<rows>` | 端末サイズ（`run` より前） | `80x24` |
-| `set typing <dur>` | 1 キーごとの待ち時間 | `50ms` |
-| `set pause <dur>` | `>` の行ごとの待ち時間 | `0ms` |
-| `set timeout <dur>` | `wait` のタイムアウト | `10s` |
-| `run <command...>` | 録画するコマンド（ちょうど 1 回） | |
-| `wait /<regex>` | 画面にパターンが現れるまで待つ | |
-| `> <keys>` | Vim 表記でキーを送る（`<CR>`、`<Esc>`、`<C-c>`） | |
-| `sleep <dur>` | 待つ（`<n>ms` または `<n>s`） | |
+| 行                       | 意味                                             | 既定値  |
+| ------------------------ | ------------------------------------------------ | ------- |
+| `" ...`                  | コメント                                         |         |
+| `set size <cols>x<rows>` | ターミナルのサイズ（`run` より前）               | `80x24` |
+| `set typing <dur>`       | 1 キーごとの待ち時間                             | `50ms`  |
+| `set pause <dur>`        | `>` の行ごとの待ち時間                           | `0ms`   |
+| `set timeout <dur>`      | `wait` のタイムアウト                            | `10s`   |
+| `run <command...>`       | 録画するコマンド（ちょうど 1 回）                |         |
+| `wait /<regex>`          | 画面にパターンが現れるまで待つ                   |         |
+| `> <keys>`               | Vim 表記でキーを送る（`<CR>`、`<Esc>`、`<C-c>`） |         |
+| `sleep <dur>`            | 待つ（`<n>ms` または `<n>s`）                    |         |
 
 - `run` はシェルを通さず、tape のあるディレクトリで制御 TTY 付きで直接起動する。`/dev/tty` からの入力や `<C-c>` もそのまま動く（`setsid -c` で包む必要はない）。
 - 録画時刻は `sleep`・`typing`・`pause` の間だけ進み、`wait` の間は進まない。
@@ -66,7 +66,7 @@ sleep 1s
 
 ## agg での GIF 生成
 
-`agg` の既定フォントにはカラー絵文字が含まれていない。端末出力に絵文字を含む場合は、`NotoColorEmoji.ttf` を置いたディレクトリを `--font-dir` に指定する。
+`agg` の既定フォントにはカラー絵文字が含まれていない。ターミナルの出力に絵文字を含む場合は、`NotoColorEmoji.ttf` を置いたディレクトリを `--font-dir` に指定する。
 
 ```sh
 mkdir -p ~/.cache/kbdcast-fonts

@@ -45,17 +45,17 @@ sleep 1s
 
 See [`examples/`](examples/) for runnable tapes.
 
-| Line | Meaning | Default |
-|---|---|---|
-| `" ...` | Comment | |
-| `set size <cols>x<rows>` | Terminal dimensions (before `run`) | `80x24` |
-| `set typing <dur>` | Delay after each key | `50ms` |
-| `set pause <dur>` | Delay after each `>` line | `0ms` |
-| `set timeout <dur>` | Timeout for `wait` | `10s` |
-| `run <command...>` | Command to record (required once) | |
-| `wait /<regex>` | Wait until the pattern appears on screen | |
-| `> <keys>` | Send keys in Vim notation (`<CR>`, `<Esc>`, `<C-c>`) | |
-| `sleep <dur>` | Wait (`<n>ms` or `<n>s`) | |
+| Line                     | Meaning                                              | Default |
+| ------------------------ | ---------------------------------------------------- | ------- |
+| `" ...`                  | Comment                                              |         |
+| `set size <cols>x<rows>` | Terminal dimensions (before `run`)                   | `80x24` |
+| `set typing <dur>`       | Delay after each key                                 | `50ms`  |
+| `set pause <dur>`        | Delay after each `>` line                            | `0ms`   |
+| `set timeout <dur>`      | Timeout for `wait`                                   | `10s`   |
+| `run <command...>`       | Command to record (required once)                    |         |
+| `wait /<regex>`          | Wait until the pattern appears on screen             |         |
+| `> <keys>`               | Send keys in Vim notation (`<CR>`, `<Esc>`, `<C-c>`) |         |
+| `sleep <dur>`            | Wait (`<n>ms` or `<n>s`)                             |         |
 
 - `run` executes directly (no shell) in the tape's directory with a controlling TTY, so `/dev/tty` prompts and `<C-c>` work out of the box (do not wrap commands in `setsid -c`).
 - Recording time advances only during `sleep`, `typing`, and `pause`, not during `wait`.
